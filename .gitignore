@@ -1,0 +1,4 @@
+# Chrome extension signing key and packed builds: never commit
+*.pem
+*.crx
+.DS_Store
