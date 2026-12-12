@@ -2,3 +2,4 @@
 *.pem
 *.crx
 .DS_Store
+dist/
