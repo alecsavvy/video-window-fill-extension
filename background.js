@@ -1,16 +1,21 @@
 importScripts('videofill.js');
 
 const MENU_ID = 'fill-window-with-video';
-const PAGE_MENU_ID = 'fill-window-with-video-page';
 
-// Sites whose players cover the <video> with overlays, so a right-click never
-// reports a "video" context. On these, show the item anywhere on the page.
-const OVERLAY_PLAYER_SITES = [
-  '*://*.youtube.com/*',
-  '*://youtube.com/*'
-];
+// Briefly flag the toolbar icon when nothing could be filled, since the
+// shortcut and right-click menu have no popup to show a message in.
+function flashBadge(tabId, message) {
+  chrome.action.setBadgeBackgroundColor({ tabId, color: '#d93025' });
+  chrome.action.setBadgeText({ tabId, text: '!' });
+  chrome.action.setTitle({ tabId, title: `Video Window Fill: ${message}` });
+  setTimeout(() => {
+    chrome.action.setBadgeText({ tabId, text: '' });
+    chrome.action.setTitle({ tabId, title: 'Video Window Fill' });
+  }, 3000);
+}
 
-// Fill the video if nothing is filled yet, otherwise restore it.
+// Fill a video if nothing is filled yet, otherwise restore it.
+// srcUrl, when given, picks that specific video over the default choice.
 async function toggleVideoFill(tabId, frameId, srcUrl) {
   const target = frameId ? { tabId, frameIds: [frameId] } : { tabId };
   try {
@@ -19,36 +24,36 @@ async function toggleVideoFill(tabId, frameId, srcUrl) {
       func: () => !!document.getElementById('video-fill-overlay')
     });
 
-    await chrome.scripting.executeScript({
+    const [{ result }] = await chrome.scripting.executeScript({
       target,
       func: isFilled ? resetVideo : fillVideoToWindow,
       args: isFilled ? [] : [srcUrl || null]
     });
+
+    if (result && !result.success) flashBadge(tabId, result.message);
   } catch (error) {
-    // Restricted pages (chrome://, Web Store, etc.) can't be scripted.
-    console.warn('Video Window Fill: cannot access this page', error);
+    // Restricted pages (chrome://, the Web Store, etc.) can't be scripted.
+    flashBadge(tabId, 'Cannot access this page');
   }
 }
 
-// Right-click menu item, shown only on videos.
+// One right-click item everywhere on the page. Right-clicking a video targets
+// that video; anywhere else behaves like the popup button (playing video first).
+// Players like YouTube cover the <video> with overlays, so this also makes them work.
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({
-    id: MENU_ID,
-    title: 'Fill Window with Video',
-    contexts: ['video']
-  });
-  chrome.contextMenus.create({
-    id: PAGE_MENU_ID,
-    title: 'Fill Window with Video',
-    contexts: ['page', 'frame', 'link', 'image'],
-    documentUrlPatterns: OVERLAY_PLAYER_SITES
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: MENU_ID,
+      title: 'Fill Window with Video',
+      contexts: ['page', 'frame', 'link', 'image', 'video']
+    });
   });
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
-  if (info.menuItemId !== MENU_ID && info.menuItemId !== PAGE_MENU_ID) return;
-  if (!tab || !tab.id) return;
-  toggleVideoFill(tab.id, info.frameId, info.srcUrl);
+  if (info.menuItemId !== MENU_ID || !tab || !tab.id) return;
+  const srcUrl = info.mediaType === 'video' ? info.srcUrl : null;
+  toggleVideoFill(tab.id, info.frameId, srcUrl);
 });
 
 // Keyboard shortcut: toggle fill on the active tab.
