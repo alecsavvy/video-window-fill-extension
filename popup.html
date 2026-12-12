@@ -51,12 +51,31 @@
       background-color: #fce8e6;
       color: #d93025;
     }
+    #hint {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #5f6368;
+      text-align: center;
+      line-height: 1.6;
+    }
+    #hint a {
+      color: #1a73e8;
+      text-decoration: none;
+    }
+    #hint a:hover {
+      text-decoration: underline;
+    }
   </style>
 </head>
 <body>
   <button id="fillBtn">Fill Window with Video</button>
   <button id="resetBtn">Reset Video</button>
   <div id="status"></div>
+  <div id="hint">
+    Shortcut: <span id="shortcut">Alt+Shift+F</span><br>
+    <a href="#" id="changeShortcut">Change shortcut</a>
+  </div>
+  <script src="videofill.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
